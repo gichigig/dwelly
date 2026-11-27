@@ -138,11 +138,8 @@ class _DwellyNetworkImageState extends State<DwellyNetworkImage> {
         (widget.width != null && widget.width!.isFinite
             ? (widget.width! * dpr).round().clamp(1, 1200)
             : 800);
-    final effectiveMemCacheHeight =
-        widget.memCacheHeight ??
-        (widget.height != null && widget.height!.isFinite
-            ? (widget.height! * dpr).round().clamp(1, 1200)
-            : null);
+    // Keep memCacheHeight null so Flutter/ResizeImage preserves the image's original aspect ratio
+    final effectiveMemCacheHeight = widget.memCacheHeight;
 
     // Determine the best thumbnail URL: explicit > derived > fallback
     final explicitThumb = widget.thumbnailUrl;

@@ -882,6 +882,7 @@ class _AccountPageState extends State<AccountPage> {
 
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -893,8 +894,16 @@ class _AccountPageState extends State<AccountPage> {
             if (mounted) setState(() {});
           }
 
-          return Padding(
-            padding: const EdgeInsets.all(16),
+          return SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.paddingOf(context).bottom + 24,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1188,6 +1197,7 @@ class _AccountPageState extends State<AccountPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1202,25 +1212,8 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Widget _buildTikTokStyleToggleItem() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: SwitchListTile.adaptive(
-        secondary: Icon(
-          Icons.view_carousel_outlined,
-          color: Theme.of(context).iconTheme.color ?? Colors.grey[700],
-        ),
-        title: const Text('TikTok Style Feed', style: TextStyle(fontSize: 16)),
-        subtitle: Text(
-          _useTikTokStyle
-              ? 'Swipe vertically to view rentals'
-              : 'Standard list view for rentals',
-          style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-        ),
-        value: _useTikTokStyle,
-        onChanged: _toggleTikTokStyle,
-        activeColor: Theme.of(context).primaryColor,
-      ),
-    );
+    // Temporarily hidden UI button (architecture preserved for future re-enablement)
+    return const SizedBox.shrink();
   }
 
   void _showNotificationSettingsDialog(BuildContext context) {
@@ -1232,13 +1225,21 @@ class _AccountPageState extends State<AccountPage> {
   void _showHelpDialog(BuildContext context) {
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) => SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.paddingOf(context).bottom + 24,
+        ),
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1328,7 +1329,6 @@ class _AccountPageState extends State<AccountPage> {
               const SizedBox(height: 16),
             ],
           ),
-        ),
       ),
     );
   }
@@ -1405,6 +1405,7 @@ class _AccountPageState extends State<AccountPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1599,12 +1600,17 @@ class _EditProfileFormState extends State<_EditProfileForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
         top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.paddingOf(context).bottom +
+            24,
       ),
       child: Form(
         key: _formKey,
@@ -1909,7 +1915,15 @@ class _LocationSettingsSheetState extends State<_LocationSettingsSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          MediaQuery.paddingOf(context).bottom + 24,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2192,7 +2206,15 @@ class _FypSettingsSheetState extends State<_FypSettingsSheet> {
         expand: false,
         builder: (context, scrollController) => SingleChildScrollView(
           controller: scrollController,
-          padding: const EdgeInsets.all(20),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.paddingOf(context).bottom + 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

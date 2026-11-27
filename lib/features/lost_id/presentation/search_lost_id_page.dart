@@ -232,7 +232,15 @@ class _SearchLostIdPageState extends State<SearchLostIdPage> {
         title: const Text('Find My Lost ID'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.paddingOf(context).bottom + 48,
+        ),
         child: Form(
           key: _formKey,
           child: Column(

@@ -107,7 +107,15 @@ class _AvailableHelpersPageState extends State<AvailableHelpersPage> {
           : _helpers.isEmpty
           ? const Center(child: Text('No helpers currently available.'))
           : ListView.separated(
-              padding: const EdgeInsets.all(16),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.paddingOf(context).bottom + 48,
+              ),
               itemCount: _helpers.length,
               separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {

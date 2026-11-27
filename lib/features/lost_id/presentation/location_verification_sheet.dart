@@ -25,6 +25,7 @@ Future<LocationVerificationResult?> showLocationVerificationSheet(
   return showModalBottomSheet<LocationVerificationResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (context) =>
         LocationVerificationSheet(detectedLocation: detectedLocation),

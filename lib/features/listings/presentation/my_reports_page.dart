@@ -111,7 +111,15 @@ class _MyReportsPageState extends State<MyReportsPage> {
     return RefreshIndicator(
       onRefresh: _loadReports,
       child: ListView.builder(
-        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.paddingOf(context).bottom + 48,
+        ),
         itemCount: _reports.length,
         itemBuilder: (context, index) {
           return _buildReportCard(_reports[index]);

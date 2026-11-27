@@ -439,20 +439,27 @@ class _SecuritySetupWizardPageState extends State<SecuritySetupWizardPage> {
       appBar: AppBar(title: const Text('Security Setup Wizard')),
       body: _loading
           ? const Center(child: DwellyOrbitingLoader())
-          : Stepper(
-              currentStep: _currentStep,
-              onStepContinue: _goNext,
-              onStepCancel: () {
-                if (_currentStep > 0) {
-                  setState(() => _currentStep -= 1);
-                } else {
-                  Navigator.of(context).pop();
-                }
-              },
-              controlsBuilder: (context, details) {
-                return const SizedBox.shrink();
-              },
-              steps: [
+          : Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.paddingOf(context).bottom + 48,
+              ),
+              child: Stepper(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                currentStep: _currentStep,
+                onStepContinue: _goNext,
+                onStepCancel: () {
+                  if (_currentStep > 0) {
+                    setState(() => _currentStep -= 1);
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
+                controlsBuilder: (context, details) {
+                  return const SizedBox.shrink();
+                },
+                steps: [
                 Step(
                   isActive: _currentStep >= 0,
                   title: const Text('Overview'),
@@ -770,6 +777,7 @@ class _SecuritySetupWizardPageState extends State<SecuritySetupWizardPage> {
                 ),
               ],
             ),
+          ),
     );
   }
 }

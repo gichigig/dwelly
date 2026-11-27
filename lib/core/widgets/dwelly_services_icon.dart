@@ -61,6 +61,7 @@ class _DwellyServicesIconState extends State<DwellyServicesIcon>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primaryBlue = theme.colorScheme.primary;
 
     return AnimatedBuilder(
       animation: _pulseController,
@@ -81,20 +82,20 @@ class _DwellyServicesIconState extends State<DwellyServicesIcon>
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        const Color(0xFF00E676).withValues(alpha: 0.2),
-                        const Color(0xFF00B0FF).withValues(alpha: 0.2),
+                        primaryBlue.withValues(alpha: 0.25),
+                        const Color(0xFF38BDF8).withValues(alpha: 0.2),
                       ],
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00E676).withValues(
+                        color: primaryBlue.withValues(
                           alpha: _glowAnimation.value * 0.5,
                         ),
                         blurRadius: 10,
                         spreadRadius: 1,
                       ),
                       BoxShadow(
-                        color: const Color(0xFF00B0FF).withValues(
+                        color: const Color(0xFF0284C7).withValues(
                           alpha: _glowAnimation.value * 0.4,
                         ),
                         blurRadius: 14,
@@ -127,7 +128,7 @@ class _DwellyServicesIconState extends State<DwellyServicesIcon>
                             // Primary Services Icon
                             Icon(
                               Icons.cleaning_services_rounded,
-                              color: const Color(0xFF00E676),
+                              color: primaryBlue,
                               size: widget.size * 0.5,
                             ),
                             // Sparkle badge overlay in top-right
@@ -177,206 +178,221 @@ class DwellyServicesQuickSheet {
   static Future<void> show(BuildContext context) async {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primaryBlue = theme.colorScheme.primary;
+    final sheetHeight = MediaQuery.sizeOf(context).height * 0.82;
 
     await showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) {
         return BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
+            height: sheetHeight,
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
             decoration: BoxDecoration(
               color: isDark
-                  ? const Color(0xFF14171E).withValues(alpha: 0.94)
-                  : Colors.white.withValues(alpha: 0.94),
+                  ? const Color(0xFF14171E).withValues(alpha: 0.96)
+                  : Colors.white.withValues(alpha: 0.96),
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(32),
               ),
               border: Border(
                 top: BorderSide(
-                  color: const Color(0xFF00E676).withValues(alpha: 0.5),
+                  color: primaryBlue.withValues(alpha: 0.35),
                   width: 1.5,
                 ),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
+                  color: Colors.black.withValues(alpha: 0.35),
                   blurRadius: 30,
                   offset: const Offset(0, -10),
                 ),
               ],
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle bar
-                Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.3,
-                    ),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // Title Row with Icon
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  // Handle bar
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4.5,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF00E676).withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFF00E676).withValues(alpha: 0.4),
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.3,
+                        ),
+                        borderRadius: BorderRadius.circular(2.5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Title Row with Icon
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: primaryBlue.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: primaryBlue.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.cleaning_services_rounded,
+                          color: primaryBlue,
+                          size: 22,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.cleaning_services_rounded,
-                        color: Color(0xFF00E676),
-                        size: 22,
+                      const SizedBox(width: 12),
+                      Text(
+                        'Dwelly Home Services',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Book verified home professionals delivered right to your doorstep.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Dwelly Home Services',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Grid of Categories inside Expanded for smooth scrolling
+                  Expanded(
+                    child: GridView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 14,
+                        childAspectRatio: 0.70,
                       ),
+                      itemCount: kServiceCategoriesList.length,
+                      itemBuilder: (context, index) {
+                        final item = kServiceCategoriesList[index];
+                        final isAll = item.name == 'All';
+
+                        return GestureDetector(
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ServicesListPage(
+                                  initialCategory: item.name,
+                                ),
+                              ),
+                            );
+                          },
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isAll
+                                      ? primaryBlue.withValues(alpha: 0.15)
+                                      : isDark
+                                          ? const Color(0xFF1E2430)
+                                          : theme.colorScheme.surface,
+                                  border: Border.all(
+                                    color: isAll
+                                        ? primaryBlue
+                                        : primaryBlue.withValues(alpha: 0.25),
+                                    width: isAll ? 1.5 : 1.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.05,
+                                      ),
+                                      blurRadius: 5,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    item.icon,
+                                    color: primaryBlue,
+                                    size: 24,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                item.name,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 10.5,
+                                  height: 1.15,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Book verified home professionals delivered right to your doorstep.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
+                  const SizedBox(height: 12),
 
-                // Grid of Categories
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 0.82,
-                  ),
-                  itemCount: kServiceCategoriesList.length,
-                  itemBuilder: (context, index) {
-                    final item = kServiceCategoriesList[index];
-                    final isAll = item.name == 'All';
-
-                    return GestureDetector(
-                      onTap: () {
+                  // Explore All Services Button (always fully visible)
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
                         Navigator.pop(context);
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => ServicesListPage(
-                              initialCategory: item.name,
-                            ),
+                            builder: (_) =>
+                                const ServicesListPage(initialCategory: 'All'),
                           ),
                         );
                       },
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isAll
-                                  ? theme.colorScheme.primaryContainer
-                                      .withValues(alpha: 0.4)
-                                  : theme.colorScheme.surface,
-                              border: Border.all(
-                                color: isAll
-                                    ? theme.colorScheme.primary
-                                    : const Color(
-                                        0xFF00E676,
-                                      ).withValues(alpha: 0.35),
-                                width: 1.4,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.06),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Icon(
-                                item.icon ?? Icons.home_repair_service,
-                                color: isAll
-                                    ? theme.colorScheme.primary
-                                    : const Color(0xFF00E676),
-                                size: 26,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            item.name,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 20),
-
-                // Explore All Services Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const ServicesListPage(initialCategory: 'All'),
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      label: const Text(
+                        'Explore All Services & Bookings',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                    label: const Text(
-                      'Explore All Services & Bookings',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00E676),
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
                       ),
-                      elevation: 3,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryBlue,
+                        foregroundColor: Colors.white,
+                        elevation: 2,
+                        shadowColor: primaryBlue.withValues(alpha: 0.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

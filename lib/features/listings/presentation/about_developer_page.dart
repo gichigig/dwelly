@@ -31,7 +31,15 @@ class AboutDeveloperPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('About Developer')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16.0,
+          16.0,
+          16.0,
+          MediaQuery.paddingOf(context).bottom + 48,
+        ),
         child: Column(
           children: [
             const SizedBox(height: 20),

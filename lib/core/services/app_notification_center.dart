@@ -112,6 +112,23 @@ class AppNotificationCenter {
     _setNotifications(updated);
   }
 
+  static Future<void> markConversationAsRead(String conversationId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cleanId = conversationId.trim();
+    final updated = notifications.value
+        .map(
+          (notification) =>
+              (notification.referenceId == cleanId ||
+                      (notification.type == 'MESSAGE' &&
+                          notification.referenceId == cleanId))
+                  ? notification.copyWith(isRead: true)
+                  : notification,
+        )
+        .toList();
+    await _persist(prefs, updated);
+    _setNotifications(updated);
+  }
+
   static Future<void> markAllAsRead() async {
     final prefs = await SharedPreferences.getInstance();
     final updated = notifications.value
@@ -156,6 +173,9 @@ class AppNotificationCenter {
     switch (upper) {
       case 'MESSAGE':
         return '/inbox';
+      case 'LOST_ID_FOUND':
+      case 'LOST_ID_MATCHED':
+        return '/lost_id_chat';
       case 'ACCOUNT':
       case 'AUTH':
         return '/account';

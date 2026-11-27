@@ -41,6 +41,7 @@ class TemporaryChatSummary {
   final DateTime lastMessageAt;
   final String myRole;
   final String lastMessageContent;
+  final bool expiredForUser;
 
   TemporaryChatSummary({
     required this.id,
@@ -52,6 +53,7 @@ class TemporaryChatSummary {
     required this.lastMessageAt,
     required this.myRole,
     required this.lastMessageContent,
+    this.expiredForUser = false,
   });
 
   factory TemporaryChatSummary.fromJson(Map<String, dynamic> json) {
@@ -71,8 +73,12 @@ class TemporaryChatSummary {
           : DateTime.now(),
       myRole: json['myRole']?.toString() ?? 'OWNER',
       lastMessageContent: json['lastMessageContent']?.toString() ?? '',
+      expiredForUser: json['expiredForUser'] == true,
     );
   }
+
+  bool get isExpired =>
+      expiredForUser || DateTime.now().difference(lastMessageAt).inDays >= 7;
 
   String get displayOtherAlias =>
       myRole.toUpperCase() == 'FINDER' ? ownerAlias : finderAlias;
@@ -322,6 +328,7 @@ class InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
                 setState(() {
                   _temporaryChats = list
                       .map((e) => TemporaryChatSummary.fromJson(e))
+                      .where((e) => !e.isExpired)
                       .toList();
                   _updateFilteredItems();
                 });
@@ -442,6 +449,7 @@ class InboxPageState extends State<InboxPage> with WidgetsBindingObserver {
         } else if (result is List<Map<String, dynamic>>) {
           tempResult = result
               .map((e) => TemporaryChatSummary.fromJson(e))
+              .where((e) => !e.isExpired)
               .toList();
         }
       }

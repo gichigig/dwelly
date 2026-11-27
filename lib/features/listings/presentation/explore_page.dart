@@ -27,6 +27,7 @@ import '../../../core/services/sqlite_cache_service.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/data_saver_service.dart';
 import '../../../core/services/dwelly_media_cache_manager.dart';
+import '../../../core/services/video_cache_service.dart';
 import '../../helper/presentation/services_list_page.dart';
 import '../../rentals/presentation/hashtag_search_page.dart';
 import '../../../core/widgets/app_launch_ad_screen.dart';
@@ -134,7 +135,7 @@ class ExplorePageState extends State<ExplorePage> {
   // Device location
   DeviceLocationResult? _deviceLocation;
   bool _isDetectingLocation = true;
-  bool _hasAttemptedColdStartRetry = false;
+  int _coldStartRetryCount = 0;
 
   // Filter UI state
   final List<int> _bedroomOptions = [0, 1, 2, 3, 4, 5];
@@ -200,9 +201,24 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   Future<void> _bootstrapInitialState() async {
-    await _initPreferences();
+    // 1. Instantly retrieve cached location (< 5ms) to give initial distance and location hints
+    final cachedLoc = await DeviceLocationService.getCachedLocation();
+    if (cachedLoc != null && mounted) {
+      setState(() {
+        _deviceLocation = cachedLoc;
+        _isDetectingLocation = false;
+      });
+    }
+
+    // 2. Immediately fire rental loading (0ms delay) so feed/cache renders instantly!
+    unawaited(_loadRentals(refresh: false));
+
+    // 3. Concurrently initialize preferences, saved IDs, and banner state
+    unawaited(_initPreferences());
     unawaited(_loadSavedIds());
     unawaited(_loadHelperBannerState());
+
+    // 4. Run background location detection without delaying feed rendering
     unawaited(_tryDetectLocation());
   }
 
@@ -270,10 +286,6 @@ class ExplorePageState extends State<ExplorePage> {
 
     // Prune stale impression entries (older than 30 days)
     unawaited(_impressionService!.pruneOldEntries(30));
-
-    // Sequence initial load through _tryDetectLocation after preferences and cache setup
-    _loadHelperBannerState();
-    unawaited(_tryDetectLocation());
   }
 
   Future<void> _loadHelperBannerState() async {
@@ -644,6 +656,7 @@ class ExplorePageState extends State<ExplorePage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -653,21 +666,27 @@ class ExplorePageState extends State<ExplorePage> {
   }
 
   Future<void> _tryDetectLocation() async {
-    bool rentalsLoaded = false;
     try {
-      // 10-second deadline for location detection so first-launch OS permission prompt has enough time.
-      await Future.any([
-        _doDetectLocation().then((loaded) => rentalsLoaded = loaded),
-        Future.delayed(const Duration(seconds: 10)),
-      ]);
+      final prevLocation = _deviceLocation;
+      // Background location detection with 8-second deadline
+      await _doDetectLocation().timeout(const Duration(seconds: 8));
+
+      // If location changed and user hasn't actively searched, silently update feed
+      if (mounted && _deviceLocation != null && _deviceLocation!.hasLocationData) {
+        final locChanged = prevLocation == null ||
+            prevLocation.ward != _deviceLocation!.ward ||
+            prevLocation.constituency != _deviceLocation!.constituency ||
+            prevLocation.county != _deviceLocation!.county;
+
+        if (locChanged && !_hasSearchContext && !_filters.hasFilters && !_useFYP) {
+          unawaited(_loadRentals(refresh: false));
+        }
+      }
     } catch (_) {
-      // Silently fail
+      // Silently fail in background
     } finally {
       if (mounted) {
         setState(() => _isDetectingLocation = false);
-        if (!rentalsLoaded) {
-          unawaited(_loadRentals(refresh: false));
-        }
       }
     }
   }
@@ -848,26 +867,24 @@ class ExplorePageState extends State<ExplorePage> {
 
   Future<void> _loadRentals({bool refresh = false}) async {
     if (refresh) {
+      _invalidateFeedCache();
+      _isServicesCompact = false;
+      _currentPage = 0;
+      _hasMore = true;
+      _isRecycledFeed = false;
+      // Do not clear _rentals so existing list stays visible under pull-down spinner
+    } else if (_rentals.isEmpty) {
       setState(() {
-        _invalidateFeedCache();
-        _isServicesCompact = false;
-        _currentPage = 0;
-        _hasMore = true;
-        _rentals.clear();
-        _isRecycledFeed = false;
+        _isLoading = true;
+        _error = null;
       });
     }
-
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
 
     try {
       final isColdStart = _currentPage == 0 && _rentals.isEmpty;
       final timeoutDuration = isColdStart
-          ? const Duration(seconds: 15)
-          : const Duration(seconds: 8);
+          ? const Duration(seconds: 35)
+          : const Duration(seconds: 25);
       final result = await _fetchRentals(
         refresh: refresh,
       ).timeout(timeoutDuration);
@@ -925,6 +942,8 @@ class ExplorePageState extends State<ExplorePage> {
         _hasMore = result.hasMore;
         _currentPage = 0;
         _isLoading = false;
+        _error = null;
+        _coldStartRetryCount = 0;
       });
       unawaited(_prefetchRentalCardThumbnails(filteredRentals));
       if (result.hasMore) {
@@ -937,21 +956,38 @@ class ExplorePageState extends State<ExplorePage> {
       if (!mounted) return;
       if (_rentals.isEmpty &&
           _currentPage == 0 &&
-          !_hasAttemptedColdStartRetry) {
-        _hasAttemptedColdStartRetry = true;
-        debugPrint('Cold start load failed ($e), retrying silently in 1.5s...');
-        await Future.delayed(const Duration(milliseconds: 1500));
+          _coldStartRetryCount < 2) {
+        _coldStartRetryCount++;
+        final retryDelayMs = _coldStartRetryCount == 1 ? 1200 : 2500;
+        debugPrint(
+          'Cold start load failed ($e), attempt $_coldStartRetryCount/2, retrying silently in ${retryDelayMs}ms...',
+        );
+        await Future.delayed(Duration(milliseconds: retryDelayMs));
         if (mounted) {
           return _loadRentals(refresh: refresh);
         }
       }
       setState(() {
-        _error = userErrorMessage(
-          e,
-          fallbackMessage: 'Failed to load rentals.',
-        );
+        if (_rentals.isEmpty) {
+          _error = userErrorMessage(
+            e,
+            fallbackMessage: 'Failed to load rentals.',
+          );
+        }
         _isLoading = false;
       });
+      if (_rentals.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(userErrorMessage(
+              e,
+              fallbackMessage: 'Couldn\'t refresh listings. Check your connection.',
+            )),
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
@@ -1535,13 +1571,15 @@ class ExplorePageState extends State<ExplorePage> {
       
       final urlsToPrefetch = <String>[];
       
-      if (rental.hasVideo && rental.cardDisplayPreference == 'VIDEO') {
+      final isVideoPref = rental.isVideoDisplayPreference ||
+          (rental.imageUrls.isEmpty && rental.thumbnailUrls.isEmpty && rental.hasAnyVideo);
+      if (rental.hasAnyVideo && isVideoPref) {
         if (rental.videoUrl != null) {
           urlsToPrefetch.add(ApiService.getFeedThumbnailUrl(rental.videoUrl));
         } else if (rental.compoundVideoUrl != null) {
           urlsToPrefetch.add(ApiService.getFeedThumbnailUrl(rental.compoundVideoUrl));
         }
-      } else if (rental.cardDisplayPreference == 'THREE_PICTURES') {
+      } else if (rental.isThreePicturesPreference) {
         for (int i = 0; i < 3; i++) {
           if (i < rental.thumbnailUrls.length) {
             urlsToPrefetch.add(rental.thumbnailUrls[i]);
@@ -1549,7 +1587,7 @@ class ExplorePageState extends State<ExplorePage> {
             urlsToPrefetch.add(ApiService.getFeedThumbnailUrl(rental.imageUrls[i]));
           }
         }
-      } else if (rental.cardDisplayPreference == 'DOUBLE_PICTURE') {
+      } else if (rental.isDoublePicturePreference) {
         for (int i = 0; i < 2; i++) {
           if (i < rental.thumbnailUrls.length) {
             urlsToPrefetch.add(rental.thumbnailUrls[i]);
@@ -1571,6 +1609,16 @@ class ExplorePageState extends State<ExplorePage> {
           try {
             precacheImage(CachedNetworkImageProvider(targetUrl), context);
           } catch (_) {}
+        }
+      }
+
+      // Pre-cache upcoming compound/main videos in the background
+      if (rental.hasAnyVideo) {
+        if (rental.compoundVideoUrl != null && rental.compoundVideoUrl!.isNotEmpty) {
+          VideoCacheService.precacheVideo(rental.compoundVideoUrl);
+        }
+        if (rental.videoUrl != null && rental.videoUrl!.isNotEmpty) {
+          VideoCacheService.precacheVideo(rental.videoUrl);
         }
       }
     }
@@ -1975,6 +2023,7 @@ class ExplorePageState extends State<ExplorePage> {
   void _showIdOptionsDialog() {
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -2075,7 +2124,8 @@ class ExplorePageState extends State<ExplorePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_prefsService?.useTikTokStyle ?? false) {
+    // Note: TikTok feed view temporarily bypassed; full architecture preserved
+    if (false && (_prefsService?.useTikTokStyle ?? false)) {
       return Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -4629,18 +4679,62 @@ class _RentalCardState extends State<_RentalCard> {
   VideoPlayerController? _compoundVideoController;
   bool _showHashtags = false;
   String? _cachedDistanceText;
+  bool _videosInitialized = false;
+  Timer? _offScreenDisposeTimer;
 
   @override
   void initState() {
     super.initState();
     _computeDistanceText();
-    // Delay video initialization slightly (250ms) so fast scrolling
-    // doesn't hitch or stutter trying to open network sockets mid-scroll!
-    Future.delayed(const Duration(milliseconds: 250), () {
-      if (mounted) {
+    // Video init is now deferred until the card is visible on screen (see _onVisibilityChanged)
+  }
+
+  /// Called by VisibilityDetector when card visibility changes.
+  void _onVisibilityChanged(double visibleFraction) {
+    if (!mounted) return;
+
+    if (visibleFraction >= 0.3) {
+      // Card is visible — cancel any pending off-screen disposal
+      _offScreenDisposeTimer?.cancel();
+      _offScreenDisposeTimer = null;
+
+      // Initialize videos on first visibility (replaces eager initState init)
+      if (!_videosInitialized) {
+        _videosInitialized = true;
         _initVideos();
       }
-    });
+
+      // Resume playback if already initialized
+      if (_compoundVideoController != null &&
+          _compoundVideoController!.value.isInitialized &&
+          !_compoundVideoController!.value.isPlaying) {
+        _compoundVideoController!.play();
+      }
+      if (_videoController != null &&
+          _videoController!.value.isInitialized &&
+          !_videoController!.value.isPlaying) {
+        _videoController!.play();
+      }
+    } else {
+      // Card is off-screen — pause immediately
+      if (_compoundVideoController != null &&
+          _compoundVideoController!.value.isPlaying) {
+        _compoundVideoController!.pause();
+      }
+      if (_videoController != null && _videoController!.value.isPlaying) {
+        _videoController!.pause();
+      }
+
+      // Schedule controller disposal if off-screen for 2+ seconds
+      if (_videosInitialized && _offScreenDisposeTimer == null) {
+        _offScreenDisposeTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted) {
+            _disposeVideoControllers();
+            _videosInitialized = false;
+          }
+        });
+      }
+    }
   }
 
   @override
@@ -4675,44 +4769,81 @@ class _RentalCardState extends State<_RentalCard> {
     }
   }
 
-  void _initVideos() {
-    // Compound video: always initialize & autoplay preview for all users ("even a non premium user can see it... no matter how many cards are set to be displayed")
+  void _initVideos() async {
+    // Compound video: always initialize & autoplay preview for all users
     if (widget.rental.compoundVideoUrl != null &&
         widget.rental.compoundVideoUrl!.isNotEmpty) {
-      _compoundVideoController =
-          VideoPlayerController.networkUrl(
-              Uri.parse(widget.rental.compoundVideoUrl!),
-            )
-            ..initialize().then((_) {
-              _compoundVideoController!.setVolume(0);
-              _compoundVideoController!.setLooping(true);
-              _compoundVideoController!.play();
-              if (mounted) setState(() {});
-            });
+      try {
+        final ctrl = await VideoCacheService.createController(
+          widget.rental.compoundVideoUrl!,
+          volume: 0,
+          looping: true,
+          autoPlay: true,
+        );
+        if (mounted) {
+          setState(() => _compoundVideoController = ctrl);
+        } else {
+          VideoCacheService.untrackController(ctrl);
+          ctrl.dispose();
+        }
+      } catch (e) {
+        debugPrint('Error initializing compound video: $e');
+      }
     }
 
-    if (widget.rental.hasVideo &&
-        widget.rental.cardDisplayPreference == 'VIDEO' &&
-        widget.rental.videoUrl != null) {
+    final isVideoCard = widget.rental.isVideoDisplayPreference ||
+        ((widget.rental.imageUrls.isEmpty && widget.rental.thumbnailUrls.isEmpty) &&
+            widget.rental.hasAnyVideo);
+
+    final targetVideoUrl = widget.rental.videoUrl ?? widget.rental.compoundVideoUrl;
+    if (widget.rental.hasAnyVideo &&
+        isVideoCard &&
+        targetVideoUrl != null &&
+        targetVideoUrl.isNotEmpty) {
       final isUnlocked = VideoUnlockSessionService.isVideoUnlocked(
         rentalId: widget.rental.id,
-        videoUrl: widget.rental.videoUrl,
+        videoUrl: targetVideoUrl,
       );
       if (isUnlocked) {
-        _videoController =
-            VideoPlayerController.networkUrl(Uri.parse(widget.rental.videoUrl!))
-              ..initialize().then((_) {
-                _videoController!.setVolume(0);
-                _videoController!.setLooping(true);
-                _videoController!.play();
-                if (mounted) setState(() {});
-              });
+        try {
+          final ctrl = await VideoCacheService.createController(
+            targetVideoUrl,
+            volume: 0,
+            looping: true,
+            autoPlay: true,
+          );
+          if (mounted) {
+            setState(() => _videoController = ctrl);
+          } else {
+            VideoCacheService.untrackController(ctrl);
+            ctrl.dispose();
+          }
+        } catch (e) {
+          debugPrint('Error initializing video: $e');
+        }
       }
     }
   }
 
+  void _disposeVideoControllers() {
+    if (_videoController != null) {
+      VideoCacheService.untrackController(_videoController);
+      _videoController!.dispose();
+      _videoController = null;
+    }
+    if (_compoundVideoController != null) {
+      VideoCacheService.untrackController(_compoundVideoController);
+      _compoundVideoController!.dispose();
+      _compoundVideoController = null;
+    }
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _offScreenDisposeTimer?.cancel();
+    VideoCacheService.untrackController(_videoController);
+    VideoCacheService.untrackController(_compoundVideoController);
     _videoController?.dispose();
     _compoundVideoController?.dispose();
     super.dispose();
@@ -4755,7 +4886,18 @@ class _RentalCardState extends State<_RentalCard> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              VideoPlayer(_compoundVideoController!),
+              _compoundVideoController != null &&
+                      _compoundVideoController!.value.isInitialized
+                  ? FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: _compoundVideoController!.value.size.width,
+                        height: _compoundVideoController!.value.size.height,
+                        child: VideoPlayer(_compoundVideoController!),
+                      ),
+                    )
+                  : VideoPlayer(_compoundVideoController!),
               Positioned(
                 bottom: 3,
                 right: 3,
@@ -4821,7 +4963,9 @@ class _RentalCardState extends State<_RentalCard> {
   }
 
   Widget _buildMediaArea(BuildContext context) {
-    if (widget.rental.imageUrls.isEmpty && widget.rental.thumbnailUrls.isEmpty) {
+    if (widget.rental.imageUrls.isEmpty &&
+        widget.rental.thumbnailUrls.isEmpty &&
+        !widget.rental.hasAnyVideo) {
       return AspectRatio(
         aspectRatio: 16 / 9,
         child: _buildImageFallback(context),
@@ -4844,131 +4988,149 @@ class _RentalCardState extends State<_RentalCard> {
         ? widget.rental.thumbnailUrls[i]
         : null;
 
+    final isVideoCard = widget.rental.isVideoDisplayPreference ||
+        ((widget.rental.imageUrls.isEmpty && widget.rental.thumbnailUrls.isEmpty) &&
+            widget.rental.hasAnyVideo);
+
     Widget baseLayout;
-    if (widget.rental.hasVideo) {
+    if (widget.rental.hasAnyVideo && isVideoCard) {
       final isUnlocked = VideoUnlockSessionService.isVideoUnlocked(
         rentalId: widget.rental.id,
-        videoUrl: widget.rental.videoUrl,
+        videoUrl: widget.rental.videoUrl ?? widget.rental.compoundVideoUrl,
       );
-      if (widget.rental.cardDisplayPreference == 'VIDEO' &&
-          _videoController != null &&
-          isUnlocked) {
+      if (isUnlocked && _videoController != null) {
         baseLayout = AspectRatio(
           aspectRatio: 16 / 9,
           child: _videoController!.value.isInitialized
-              ? VideoPlayer(_videoController!)
-              : const Center(child: DwellyOrbitingLoader()),
+              ? FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: _videoController!.value.size.width,
+                    height: _videoController!.value.size.height,
+                    child: VideoPlayer(_videoController!),
+                  ),
+                )
+              : (widget.rental.imageUrls.isNotEmpty || widget.rental.thumbnailUrls.isNotEmpty)
+                  ? DwellyNetworkImage(
+                      imageUrl: widget.rental.imageUrls.isNotEmpty
+                          ? widget.rental.imageUrls.first
+                          : widget.rental.thumbnailUrls.first,
+                      thumbnailUrl: thumbAt(0),
+                      fit: BoxFit.cover,
+                      memCacheWidth: fullCacheW,
+                      errorWidget: _buildImageFallback(context),
+                    )
+                  : const Center(child: DwellyOrbitingLoader()),
         );
-      } else if (widget.rental.cardDisplayPreference == 'THREE_PICTURES' &&
-          widget.rental.imageUrls.length >= 3) {
+      } else if (widget.rental.imageUrls.isNotEmpty || widget.rental.thumbnailUrls.isNotEmpty) {
         baseLayout = AspectRatio(
           aspectRatio: 16 / 9,
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: DwellyNetworkImage(
-                  imageUrl: widget.rental.imageUrls[0],
-                  thumbnailUrl: thumbAt(0),
-                  fit: BoxFit.cover,
-                  height: double.infinity,
-                  memCacheWidth: twoThirdsCacheW,
-                  memCacheHeight: fullCacheH,
-                  errorWidget: _buildImageFallback(context),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Expanded(
-                flex: 1,
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: DwellyNetworkImage(
-                        imageUrl: widget.rental.imageUrls[1],
-                        thumbnailUrl: thumbAt(1),
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        memCacheWidth: oneThirdCacheW,
-                        memCacheHeight: halfCacheH,
-                        errorWidget: _buildImageFallback(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Expanded(
-                      child: DwellyNetworkImage(
-                        imageUrl: widget.rental.imageUrls[2],
-                        thumbnailUrl: thumbAt(2),
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        memCacheWidth: oneThirdCacheW,
-                        memCacheHeight: halfCacheH,
-                        errorWidget: _buildImageFallback(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      } else if (widget.rental.cardDisplayPreference == 'DOUBLE_PICTURE' &&
-          widget.rental.imageUrls.length >= 2) {
-        baseLayout = AspectRatio(
-          aspectRatio: 16 / 9,
-          child: Row(
-            children: [
-              Expanded(
-                child: DwellyNetworkImage(
-                  imageUrl: widget.rental.imageUrls[0],
-                  thumbnailUrl: thumbAt(0),
-                  fit: BoxFit.cover,
-                  height: double.infinity,
-                  memCacheWidth: halfCacheW,
-                  memCacheHeight: fullCacheH,
-                  errorWidget: _buildImageFallback(context),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: DwellyNetworkImage(
-                  imageUrl: widget.rental.imageUrls[1],
-                  thumbnailUrl: thumbAt(1),
-                  fit: BoxFit.cover,
-                  height: double.infinity,
-                  memCacheWidth: halfCacheW,
-                  memCacheHeight: fullCacheH,
-                  errorWidget: _buildImageFallback(context),
-                ),
-              ),
-            ],
+          child: DwellyNetworkImage(
+            imageUrl: widget.rental.imageUrls.isNotEmpty
+                ? widget.rental.imageUrls.first
+                : widget.rental.thumbnailUrls.first,
+            thumbnailUrl: thumbAt(0),
+            fit: BoxFit.cover,
+            memCacheWidth: fullCacheW,
+            errorWidget: _buildImageFallback(context),
           ),
         );
       } else {
         baseLayout = AspectRatio(
           aspectRatio: 16 / 9,
-          child: DwellyNetworkImage(
-            imageUrl: widget.rental.imageUrls.isNotEmpty 
-                ? widget.rental.imageUrls.first 
-                : widget.rental.thumbnailUrls.first,
-            thumbnailUrl: thumbAt(0),
-            fit: BoxFit.cover,
-            memCacheWidth: fullCacheW,
-            memCacheHeight: fullCacheH,
-            errorWidget: _buildImageFallback(context),
-          ),
+          child: const Center(child: DwellyOrbitingLoader()),
         );
       }
+    } else if (widget.rental.isThreePicturesPreference &&
+        widget.rental.imageUrls.length >= 3) {
+      baseLayout = AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Row(
+          children: [
+            Expanded(
+              flex: 2,
+              child: DwellyNetworkImage(
+                imageUrl: widget.rental.imageUrls[0],
+                thumbnailUrl: thumbAt(0),
+                fit: BoxFit.cover,
+                height: double.infinity,
+                memCacheWidth: twoThirdsCacheW,
+                errorWidget: _buildImageFallback(context),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Expanded(
+              flex: 1,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: DwellyNetworkImage(
+                      imageUrl: widget.rental.imageUrls[1],
+                      thumbnailUrl: thumbAt(1),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      memCacheWidth: oneThirdCacheW,
+                      errorWidget: _buildImageFallback(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Expanded(
+                    child: DwellyNetworkImage(
+                      imageUrl: widget.rental.imageUrls[2],
+                      thumbnailUrl: thumbAt(2),
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      memCacheWidth: oneThirdCacheW,
+                      errorWidget: _buildImageFallback(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (widget.rental.isDoublePicturePreference &&
+        widget.rental.imageUrls.length >= 2) {
+      baseLayout = AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Row(
+          children: [
+            Expanded(
+              child: DwellyNetworkImage(
+                imageUrl: widget.rental.imageUrls[0],
+                thumbnailUrl: thumbAt(0),
+                fit: BoxFit.cover,
+                height: double.infinity,
+                memCacheWidth: halfCacheW,
+                errorWidget: _buildImageFallback(context),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Expanded(
+              child: DwellyNetworkImage(
+                imageUrl: widget.rental.imageUrls[1],
+                thumbnailUrl: thumbAt(1),
+                fit: BoxFit.cover,
+                height: double.infinity,
+                memCacheWidth: halfCacheW,
+                errorWidget: _buildImageFallback(context),
+              ),
+            ),
+          ],
+        ),
+      );
     } else {
       baseLayout = AspectRatio(
         aspectRatio: 16 / 9,
         child: DwellyNetworkImage(
           imageUrl: widget.rental.imageUrls.isNotEmpty 
               ? widget.rental.imageUrls.first 
-              : widget.rental.thumbnailUrls.first,
+              : (widget.rental.thumbnailUrls.isNotEmpty ? widget.rental.thumbnailUrls.first : ''),
           thumbnailUrl: thumbAt(0),
           fit: BoxFit.cover,
           memCacheWidth: fullCacheW,
-          memCacheHeight: fullCacheH,
           errorWidget: _buildImageFallback(context),
         ),
       );
@@ -4992,13 +5154,19 @@ class _RentalCardState extends State<_RentalCard> {
     final rental = widget.rental;
     showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       backgroundColor: theme.colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            16,
+            24,
+            MediaQuery.paddingOf(ctx).bottom + 24,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -5110,27 +5278,7 @@ class _RentalCardState extends State<_RentalCard> {
           'rental-card-visibility-${widget.rental.id ?? widget.hashCode}',
         ),
         onVisibilityChanged: (info) {
-          if (!mounted) return;
-          if (info.visibleFraction > 0.3) {
-            if (_compoundVideoController != null &&
-                _compoundVideoController!.value.isInitialized &&
-                !_compoundVideoController!.value.isPlaying) {
-              _compoundVideoController!.play();
-            }
-            if (_videoController != null &&
-                _videoController!.value.isInitialized &&
-                !_videoController!.value.isPlaying) {
-              _videoController!.play();
-            }
-          } else {
-            if (_compoundVideoController != null &&
-                _compoundVideoController!.value.isPlaying) {
-              _compoundVideoController!.pause();
-            }
-            if (_videoController != null && _videoController!.value.isPlaying) {
-              _videoController!.pause();
-            }
-          }
+          _onVisibilityChanged(info.visibleFraction);
         },
         child: InkWell(
           onTap: widget.onTap,
@@ -5601,7 +5749,9 @@ class _ReportBottomSheetState extends State<_ReportBottomSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.paddingOf(context).bottom +
+            24,
         left: 16,
         right: 16,
         top: 16,
@@ -5624,6 +5774,9 @@ class _ReportBottomSheetState extends State<_ReportBottomSheet> {
         : 'Submit Report';
 
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

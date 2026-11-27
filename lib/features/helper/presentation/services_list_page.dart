@@ -305,9 +305,14 @@ class _ServicesListPageState extends State<ServicesListPage> {
                 : RefreshIndicator(
                     onRefresh: _loadProviders,
                     child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16.0,
-                        vertical: 8.0,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                        16.0,
+                        8.0,
+                        16.0,
+                        MediaQuery.paddingOf(context).bottom + 48,
                       ),
                       itemCount: _providers.length > _visibleLimit
                           ? _visibleLimit + 1

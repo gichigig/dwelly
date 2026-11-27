@@ -100,7 +100,15 @@ class _FindHelperTabState extends State<FindHelperTab> {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(
+                    16.0,
+                    0,
+                    16.0,
+                    MediaQuery.paddingOf(context).bottom + 80,
+                  ),
                   itemCount: _helpers.length > _visibleLimit
                       ? _visibleLimit + 1
                       : _helpers.length,

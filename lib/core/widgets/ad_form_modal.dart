@@ -28,6 +28,7 @@ class AdFormModal extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => AdFormModal(
         ad: ad,
@@ -208,11 +209,14 @@ class _AdFormModalState extends State<AdFormModal> {
         // Form
         Flexible(
           child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
             padding: EdgeInsets.only(
               left: 16,
               right: 16,
               top: 16,
-              bottom: 16 + bottomPadding,
+              bottom: 24 + bottomPadding + MediaQuery.paddingOf(context).bottom,
             ),
             child: Form(
               key: _formKey,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:realestate/core/services/chat_service.dart';
+import 'package:realestate/core/services/network_service.dart';
 
 class OfflineMessage {
   final int? conversationId;
@@ -55,18 +56,52 @@ class OfflineQueueService {
 
   static bool _isProcessing = false;
   static StreamSubscription? _connectivitySubscription;
+  static Timer? _retryTimer;
+  static bool _initialized = false;
 
   static Future<void> init() async {
+    if (_initialized) return;
+    _initialized = true;
+
+    // 1. Listen to hardware connectivity changes (WiFi / Cellular toggles)
     _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
       result,
     ) {
-      if (result.contains(ConnectivityResult.mobile) ||
-          result.contains(ConnectivityResult.wifi) ||
-          result.contains(ConnectivityResult.ethernet)) {
-        _processQueue();
+      final hasConnection = result.any(
+        (r) =>
+            r == ConnectivityResult.mobile ||
+            r == ConnectivityResult.wifi ||
+            r == ConnectivityResult.ethernet,
+      );
+      if (hasConnection) {
+        processQueue();
       }
     });
-    _processQueue();
+
+    // 2. Listen to verified internet reachability from NetworkService
+    NetworkService.instance.status.addListener(() {
+      final status = NetworkService.instance.status.value;
+      if (status == NetworkStatus.online ||
+          status == NetworkStatus.backOnline ||
+          status == NetworkStatus.slow) {
+        processQueue();
+      }
+    });
+
+    // 3. Kick off initial queue check & periodic watcher
+    _startPeriodicWatcher();
+    unawaited(processQueue());
+  }
+
+  static void _startPeriodicWatcher() {
+    _retryTimer?.cancel();
+    _retryTimer = Timer.periodic(const Duration(seconds: 6), (_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final queue = await _getQueue(prefs);
+      if (queue.isNotEmpty) {
+        processQueue();
+      }
+    });
   }
 
   static Future<void> enqueueMessage(OfflineMessage message) async {
@@ -77,11 +112,15 @@ class OfflineQueueService {
       queue.add(message);
       await _saveQueue(prefs, queue);
     }
+
+    _startPeriodicWatcher();
+    // Attempt immediate drain in case network became available
+    unawaited(processQueue());
   }
 
   static Future<List<OfflineMessage>> _getQueue(SharedPreferences prefs) async {
     final queueStr = prefs.getString(_queueKey);
-    if (queueStr == null) return [];
+    if (queueStr == null || queueStr.isEmpty) return [];
     try {
       final List<dynamic> decoded = jsonDecode(queueStr);
       return decoded.map((e) => OfflineMessage.fromJson(e)).toList();
@@ -105,13 +144,17 @@ class OfflineQueueService {
     await _saveQueue(prefs, queue);
   }
 
-  static Future<void> _processQueue() async {
+  static Future<void> processQueue() async {
     if (_isProcessing) return;
 
     final connectivity = await Connectivity().checkConnectivity();
-    if (!connectivity.contains(ConnectivityResult.mobile) &&
-        !connectivity.contains(ConnectivityResult.wifi) &&
-        !connectivity.contains(ConnectivityResult.ethernet)) {
+    final hasHardwareConnection = connectivity.any(
+      (r) =>
+          r == ConnectivityResult.mobile ||
+          r == ConnectivityResult.wifi ||
+          r == ConnectivityResult.ethernet,
+    );
+    if (!hasHardwareConnection) {
       return;
     }
 
@@ -135,13 +178,14 @@ class OfflineQueueService {
             );
 
             if (result.status == 'OFFLINE_QUEUED') {
-              break; // Still no network
+              break; // Still no usable network route
             }
 
-            if (result.isSent || result.isFailed) {
+            if (result.isSent || result.isQueued || result.isFailed) {
               await _removeFromQueue(msg.clientMessageId);
-              if (result.isSent)
+              if (result.isSent || result.isQueued) {
                 _sentMessageController.add(msg.clientMessageId);
+              }
             }
           } else {
             final result =
@@ -155,22 +199,29 @@ class OfflineQueueService {
                 );
 
             if (result.messageResult.status == 'OFFLINE_QUEUED') {
-              break; // Still no network
+              break; // Still no usable network route
             }
 
-            if (result.messageResult.isSent || result.messageResult.isFailed) {
+            if (result.messageResult.isSent ||
+                result.messageResult.isQueued ||
+                result.messageResult.isFailed) {
               await _removeFromQueue(msg.clientMessageId);
-              if (result.messageResult.isSent)
+              if (result.messageResult.isSent ||
+                  result.messageResult.isQueued) {
                 _sentMessageController.add(msg.clientMessageId);
+              }
             }
           }
         } catch (e) {
-          // Unhandled errors, skip and retry later or remove depending on error type
-          if (e.toString().toLowerCase().contains('network') ||
-              e.toString().toLowerCase().contains('timeout')) {
-            break; // network error, stop processing
+          final errStr = e.toString().toLowerCase();
+          if (errStr.contains('network') ||
+              errStr.contains('socket') ||
+              errStr.contains('timeout') ||
+              errStr.contains('connection') ||
+              errStr.contains('host lookup')) {
+            break; // Network dropped during delivery; retry on next tick
           } else {
-            // For unhandled non-network errors, we should probably remove it so it doesn't block the queue forever
+            // Non-network permanent failure: remove from queue so it does not block the pipeline
             await _removeFromQueue(msg.clientMessageId);
           }
         }
@@ -182,6 +233,7 @@ class OfflineQueueService {
 
   static void dispose() {
     _connectivitySubscription?.cancel();
+    _retryTimer?.cancel();
     _sentMessageController.close();
   }
 }

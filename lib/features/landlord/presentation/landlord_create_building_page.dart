@@ -77,12 +77,19 @@ class _LandlordCreateBuildingPageState
       appBar: AppBar(title: const Text('Add Building')),
       body: _isLoading
           ? const Center(child: DwellyOrbitingLoader())
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  children: [
+          : Form(
+              key: _formKey,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  16.0,
+                  16.0,
+                  16.0,
+                  MediaQuery.paddingOf(context).bottom + 48,
+                ),
+                children: [
                     TextFormField(
                       controller: _nameController,
                       decoration: const InputDecoration(
@@ -199,7 +206,6 @@ class _LandlordCreateBuildingPageState
                   ],
                 ),
               ),
-            ),
     );
   }
 }

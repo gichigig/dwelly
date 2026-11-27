@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/navigation/app_tab_navigator.dart';
 import '../../../core/services/app_notification_center.dart';
+import '../../../core/services/notification_service.dart';
 import '../domain/notification_model.dart';
 
 class NotificationsPage extends StatelessWidget {
@@ -48,6 +49,12 @@ class NotificationsPage extends StatelessWidget {
             );
           }
           return ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom + 48,
+            ),
             itemCount: list.length,
             itemBuilder: (context, index) {
               final notification = list[index];
@@ -101,6 +108,15 @@ class NotificationsPage extends StatelessWidget {
       case '/account':
         AppTabNavigator.openTab(3);
         Navigator.of(context).pop();
+        break;
+      case '/lost_id_chat':
+        Navigator.of(context).pop();
+        if (notification.referenceId != null) {
+          final foundIdId = int.tryParse(notification.referenceId!);
+          if (foundIdId != null) {
+            NotificationService.launchTemporaryChatByFoundId(foundIdId);
+          }
+        }
         break;
       default:
         break;

@@ -345,7 +345,15 @@ class _HelperJobsPageState extends State<HelperJobsPage> {
 
     return ListView.builder(
       controller: controller,
-      padding: const EdgeInsets.all(16),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.paddingOf(context).bottom + 48,
+      ),
       itemCount: jobs.length + (isLoadingMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == jobs.length) {

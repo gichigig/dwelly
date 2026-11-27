@@ -254,7 +254,15 @@ class _RegisterHelperTabState extends State<RegisterHelperTab> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        16.0,
+        16.0,
+        16.0,
+        MediaQuery.paddingOf(context).bottom + 80,
+      ),
       child: Form(
         key: _formKey,
         child: Column(

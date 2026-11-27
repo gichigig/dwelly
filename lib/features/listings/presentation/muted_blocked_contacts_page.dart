@@ -227,6 +227,12 @@ class _MutedBlockedContactsPageState extends State<MutedBlockedContactsPage> {
     return RefreshIndicator(
       onRefresh: _loadContacts,
       child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom + 48,
+        ),
         itemCount: _contacts.length,
         separatorBuilder: (_, __) => const Divider(height: 1),
         itemBuilder: (context, index) {

@@ -72,6 +72,7 @@ class AuthService {
         if (_token != null) {
           unawaited(_syncPendingLocationIfAny());
           unawaited(ContactService.loadContacts());
+          unawaited(NotificationService.ensureDeviceRegistered());
         }
         return;
       }
@@ -81,6 +82,7 @@ class AuthService {
         if (_token != null) {
           unawaited(_syncPendingLocationIfAny());
           unawaited(ContactService.loadContacts());
+          unawaited(NotificationService.ensureDeviceRegistered());
         }
         return;
       }
@@ -730,7 +732,11 @@ class AuthService {
       final response = await http.post(
         Uri.parse('${ApiService.baseUrl}/auth/google'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'idToken': idToken, 'forceLogin': forceLogin}),
+        body: jsonEncode({
+          'idToken': idToken,
+          'clientType': _resolveClientType(),
+          'forceLogin': forceLogin,
+        }),
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
@@ -1229,10 +1235,7 @@ class AuthService {
     unawaited(ContactService.loadContacts());
 
     // Register device for push notifications
-    final fcmToken = NotificationService.fcmToken;
-    if (fcmToken != null) {
-      NotificationService.registerDevice(fcmToken);
-    }
+    unawaited(NotificationService.ensureDeviceRegistered());
     await _syncPendingLocationIfAny();
     await NotificationService.syncPreferences();
   }

@@ -116,7 +116,44 @@ class DeviceLocationService {
     await prefs.setBool(_locationPermissionDeniedKey, denied);
   }
 
-  // Removed getCachedLocation and _cacheLocation per user request.
+  /// Get cached device location from shared preferences, if any
+  static Future<DeviceLocationResult?> getCachedLocation() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString(_lastLocationKey);
+      if (jsonStr == null || jsonStr.isEmpty) return null;
+      final map = json.decode(jsonStr) as Map<String, dynamic>;
+      return DeviceLocationResult(
+        latitude: (map['latitude'] as num?)?.toDouble() ?? 0.0,
+        longitude: (map['longitude'] as num?)?.toDouble() ?? 0.0,
+        ward: map['ward'],
+        constituency: map['constituency'],
+        county: map['county'],
+        areaName: map['areaName'],
+        isOutsideKenya: map['isOutsideKenya'] ?? false,
+        success: map['success'] ?? true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Cache device location result
+  static Future<void> cacheLocation(DeviceLocationResult result) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastLocationKey, json.encode({
+        'latitude': result.latitude,
+        'longitude': result.longitude,
+        'ward': result.ward,
+        'constituency': result.constituency,
+        'county': result.county,
+        'areaName': result.areaName,
+        'isOutsideKenya': result.isOutsideKenya,
+        'success': result.success,
+      }));
+    } catch (_) {}
+  }
 
   /// Check if location service is enabled on the device
   static Future<bool> isLocationServiceEnabled() async {

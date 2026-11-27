@@ -17,9 +17,16 @@ class LostIdDetailsPage extends ConsumerWidget {
         actions: [IconButton(icon: const Icon(Icons.share), onPressed: () {})],
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.paddingOf(context).bottom + 48,
+        ),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Card(
@@ -91,7 +98,6 @@ class LostIdDetailsPage extends ConsumerWidget {
               const SizedBox(height: 24),
             ],
           ),
-        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

@@ -83,6 +83,21 @@ class Rental {
 
   String? get effectiveVideoUrl => compoundVideoUrl ?? videoUrl;
 
+  bool get isVideoDisplayPreference {
+    final pref = cardDisplayPreference?.toUpperCase()?.replaceAll(' ', '_');
+    return pref == 'VIDEO';
+  }
+
+  bool get isDoublePicturePreference {
+    final pref = cardDisplayPreference?.toUpperCase()?.replaceAll(' ', '_');
+    return pref == 'DOUBLE_PICTURE' || pref == 'DOUBLE_PICTURES';
+  }
+
+  bool get isThreePicturesPreference {
+    final pref = cardDisplayPreference?.toUpperCase()?.replaceAll(' ', '_');
+    return pref == 'THREE_PICTURES' || pref == 'THREE_PICTURE';
+  }
+
   String? get displayMediaUrl {
     if (imageUrls.isNotEmpty && imageUrls.first.isNotEmpty) return imageUrls.first;
     if (thumbnailUrls.isNotEmpty && thumbnailUrls.first.isNotEmpty) return thumbnailUrls.first;
@@ -228,7 +243,9 @@ class Rental {
       requiresApproval: json['requiresApproval'] ?? false,
       approvalStatus: json['approvalStatus'],
       saveCount: json['saveCount'] ?? 0,
-      hasVideo: json['hasVideo'] ?? false,
+      hasVideo: (json['hasVideo'] == true) ||
+          (json['videoUrl'] != null && json['videoUrl'].toString().trim().isNotEmpty) ||
+          (json['compoundVideoUrl'] != null && json['compoundVideoUrl'].toString().trim().isNotEmpty),
       videoUrl: json['videoUrl'],
       compoundVideoUrl: json['compoundVideoUrl'],
       audioUrl: json['audioUrl'],

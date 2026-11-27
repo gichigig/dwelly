@@ -71,8 +71,16 @@ class _LandlordPageState extends State<LandlordPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Become a Landlord')),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            24.0,
+            24.0,
+            24.0,
+            MediaQuery.paddingOf(context).bottom + 48,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

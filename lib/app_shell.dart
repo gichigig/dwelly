@@ -348,33 +348,36 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
           ),
         ),
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const GoogleAdBannerWidget(),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeInOut,
-              alignment: Alignment.topCenter,
-              child: _showBottomNav
-                  ? ValueListenableBuilder<int>(
-                      valueListenable: ChatService.unreadMessageCount,
-                      builder: (context, unreadInboxCount, _) {
-                        return TelegramBottomPillNav(
-                          items: _buildHomeTabs(unreadInboxCount),
-                          selectedIndex: _index,
-                          onSelected: (i) {
-                            _navigateToTab(i);
-                            if (i == 1 && _savedPageKey.currentState != null) {
-                              _savedPageKey.currentState?.refresh();
-                            }
-                          },
-                        );
-                      },
-                    )
-                  : const SizedBox(width: double.infinity, height: 0),
-            ),
-          ],
+        bottomNavigationBar: AnimatedSize(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: _showBottomNav
+              ? SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const GoogleAdBannerWidget(),
+                      ValueListenableBuilder<int>(
+                        valueListenable: ChatService.unreadMessageCount,
+                        builder: (context, unreadInboxCount, _) {
+                          return TelegramBottomPillNav(
+                            items: _buildHomeTabs(unreadInboxCount),
+                            selectedIndex: _index,
+                            onSelected: (i) {
+                              _navigateToTab(i);
+                              if (i == 1 && _savedPageKey.currentState != null) {
+                                _savedPageKey.currentState?.refresh();
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox(width: double.infinity, height: 0),
         ),
       ),
     );

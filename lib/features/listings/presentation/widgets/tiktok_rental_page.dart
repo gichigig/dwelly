@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../../../core/models/rental.dart';
+import '../../../../core/services/video_cache_service.dart';
 import '../../../../core/widgets/shimmer_placeholder.dart';
 
 class TikTokRentalPage extends StatefulWidget {
@@ -42,16 +43,24 @@ class _TikTokRentalPageState extends State<TikTokRentalPage> {
     _initVideo();
   }
 
-  void _initVideo() {
+  void _initVideo() async {
     if (widget.rental.hasAnyVideo && widget.rental.effectiveVideoUrl != null) {
-      _videoController = VideoPlayerController.networkUrl(Uri.parse(widget.rental.effectiveVideoUrl!))
-        ..initialize().then((_) {
-          _videoController!.setLooping(true);
-          if (widget.isActivePage && mounted) {
-            _videoController!.play();
-          }
-          setState(() {});
-        });
+      try {
+        final ctrl = await VideoCacheService.createController(
+          widget.rental.effectiveVideoUrl!,
+          volume: 1.0,
+          looping: true,
+          autoPlay: widget.isActivePage,
+        );
+        if (mounted) {
+          setState(() => _videoController = ctrl);
+        } else {
+          VideoCacheService.untrackController(ctrl);
+          ctrl.dispose();
+        }
+      } catch (e) {
+        debugPrint('[TikTok] Error initializing video: $e');
+      }
     }
   }
 
@@ -69,6 +78,7 @@ class _TikTokRentalPageState extends State<TikTokRentalPage> {
 
   @override
   void dispose() {
+    VideoCacheService.untrackController(_videoController);
     _videoController?.dispose();
     super.dispose();
   }

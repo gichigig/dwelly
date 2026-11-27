@@ -395,6 +395,12 @@ class _ContactsListPageState extends State<ContactsListPage> {
     }
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 48,
+      ),
       children: [
         if (_dwellyMatches.isNotEmpty) ...[
           _buildSectionHeader('Contacts on Dwelly'),

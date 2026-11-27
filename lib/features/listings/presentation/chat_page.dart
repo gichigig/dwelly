@@ -37,6 +37,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:linkify/linkify.dart';
 import 'dart:convert';
+import '../../../core/services/helper_job_service.dart';
 import '../../helper/presentation/helper_profile_page.dart';
 import 'dart:math' as math;
 
@@ -891,6 +892,35 @@ class _ChatPageState extends State<ChatPage> {
   }) async {
     final text = content.isEmpty ? _messageController.text.trim() : content;
     if (text.isEmpty && mediaUrl == null) return;
+
+    if (widget.rental.propertyType == 'HELPER' && text.toLowerCase() == 'push stk') {
+      _messageController.clear();
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Hire Helper'),
+          content: Text('Would you like to hire $_otherUserName for KES ${widget.rental.price.toStringAsFixed(0)}?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                HelperJobService.redirectToRealAdminPayment(
+                  helperId: _otherUserId,
+                  amount: widget.rental.price,
+                );
+              },
+              child: const Text('Pay'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     if (_chatSafety.blockedByMe || _chatSafety.blockedMe) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1380,7 +1410,35 @@ class _ChatPageState extends State<ChatPage> {
           ),
         ),
         actions: [
-          if (widget.rental.propertyType == 'HELPER')
+          if (widget.rental.propertyType == 'HELPER') ...[
+            TextButton.icon(
+              icon: const Icon(
+                Icons.handshake,
+                color: Colors.white,
+                size: 18,
+              ),
+              label: const Text(
+                'Hire',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              onPressed: () {
+                HelperJobService.redirectToRealAdminPayment(
+                  helperId: _otherUserId,
+                  amount: widget.rental.price, // Uses the base price from the dummy rental
+                );
+              },
+              style: TextButton.styleFrom(
+                backgroundColor: Colors.green.shade600,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             TextButton.icon(
               icon: const Icon(
                 Icons.rate_review,
@@ -1413,6 +1471,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             ),
+          ],
           IconButton(
             icon: const Icon(Icons.person_add),
             onPressed: () => _showSaveContactDialog(
@@ -2524,18 +2583,19 @@ class _MessageBubble extends StatelessWidget {
                       }
                     },
                   ),
-                  if (phone.isNotEmpty)
-                    ListTile(
-                      leading: const Icon(Icons.call),
-                      title: Text('Call $name'),
-                      onTap: () async {
-                        Navigator.pop(sheetContext);
-                        final url = Uri.parse('tel:$phone');
-                        if (await canLaunchUrl(url)) {
-                          await launchUrl(url);
-                        }
-                      },
-                    ),
+                  // Temporarily hidden Call button (architecture preserved for future re-enablement)
+                  // if (phone.isNotEmpty)
+                  //   ListTile(
+                  //     leading: const Icon(Icons.call),
+                  //     title: Text('Call $name'),
+                  //     onTap: () async {
+                  //       Navigator.pop(sheetContext);
+                  //       final url = Uri.parse('tel:$phone');
+                  //       if (await canLaunchUrl(url)) {
+                  //         await launchUrl(url);
+                  //       }
+                  //     },
+                  //   ),
                   ListTile(
                     leading: const Icon(Icons.person_add),
                     title: const Text('Save Contact'),

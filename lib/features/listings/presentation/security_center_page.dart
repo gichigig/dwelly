@@ -915,7 +915,15 @@ class _SecurityCenterPageState extends State<SecurityCenterPage> {
       body: _loading
           ? const Center(child: DwellyOrbitingLoader())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.paddingOf(context).bottom + 48,
+              ),
               children: [
                 Card(
                   child: ListTile(

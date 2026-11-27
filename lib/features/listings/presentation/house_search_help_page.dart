@@ -66,7 +66,15 @@ class _HouseSearchHelpPageState extends State<HouseSearchHelpPage> {
       appBar: AppBar(title: const Text('Hire a house search helper')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.paddingOf(context).bottom + 48,
+          ),
           child: Form(
             key: _formKey,
             child: Column(

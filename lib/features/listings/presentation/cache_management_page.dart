@@ -140,8 +140,16 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Storage & Cache'), centerTitle: true),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.paddingOf(context).bottom + 32,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -158,7 +166,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                   fontSize: 16,
                 ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 32),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -240,7 +248,7 @@ class _CacheManagementPageState extends State<CacheManagementPage> {
                   ],
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 40),
               SizedBox(
                 width: double.infinity,
                 height: 60,

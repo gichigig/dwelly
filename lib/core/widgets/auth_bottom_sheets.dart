@@ -23,6 +23,7 @@ Future<void> showLoginBottomSheet(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -49,6 +50,7 @@ Future<void> showSignupBottomSheet(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -555,7 +557,7 @@ class _SharedLoginFormState extends State<SharedLoginForm> {
   @override
   Widget build(BuildContext context) {
     final requiresMfa = _mfaChallenge != null;
-    final maxSheetHeight = MediaQuery.of(context).size.height * 0.9;
+    final maxSheetHeight = MediaQuery.of(context).size.height * 0.95;
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 150),
@@ -565,10 +567,18 @@ class _SharedLoginFormState extends State<SharedLoginForm> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheetHeight),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.paddingOf(context).bottom + 24,
+          ),
           child: Form(
             key: _formKey,
             child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -828,6 +838,31 @@ class _SharedLoginFormState extends State<SharedLoginForm> {
                               : _startPasskeyWithEmailPrompt,
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Don't have an account?",
+                            style: TextStyle(color: Colors.grey[600]),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              showSignupBottomSheet(
+                                context,
+                                onSuccess: widget.onSuccess,
+                              );
+                            },
+                            child: const Text(
+                              'Sign Up',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],
@@ -1107,7 +1142,7 @@ class _SharedSignupFormState extends State<SharedSignupForm> {
 
   @override
   Widget build(BuildContext context) {
-    final maxSheetHeight = MediaQuery.of(context).size.height * 0.9;
+    final maxSheetHeight = MediaQuery.of(context).size.height * 0.95;
     return AnimatedPadding(
       duration: const Duration(milliseconds: 150),
       padding: EdgeInsets.only(
@@ -1116,10 +1151,19 @@ class _SharedSignupFormState extends State<SharedSignupForm> {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxSheetHeight),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.paddingOf(context).bottom + 24,
+          ),
           child: Form(
             key: _formKey,
             child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1414,6 +1458,31 @@ class _SharedSignupFormState extends State<SharedSignupForm> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          "Already have an account?",
+                          style: TextStyle(color: Colors.grey[600]),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                            showLoginBottomSheet(
+                              context,
+                              onSuccess: widget.onSuccess,
+                            );
+                          },
+                          child: const Text(
+                            'Sign In',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

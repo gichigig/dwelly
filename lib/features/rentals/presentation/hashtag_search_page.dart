@@ -202,6 +202,9 @@ class _HashtagSearchPageState extends State<HashtagSearchPage> {
 
     return CustomScrollView(
       controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       slivers: [
         if (isShowingNearbyFallback)
           SliverToBoxAdapter(
@@ -280,7 +283,11 @@ class _HashtagSearchPageState extends State<HashtagSearchPage> {
               child: Center(child: DwellyOrbitingLoader()),
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: MediaQuery.paddingOf(context).bottom + 48,
+          ),
+        ),
       ],
     );
   }

@@ -202,6 +202,12 @@ class _DonatePageState extends State<DonatePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Support Dwelly'), centerTitle: true),
       body: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom + 48,
+        ),
         child: Column(
           children: [
             // Header Section

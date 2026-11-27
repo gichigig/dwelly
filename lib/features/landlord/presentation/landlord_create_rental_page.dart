@@ -167,6 +167,14 @@ class _LandlordCreateRentalPageState extends State<LandlordCreateRentalPage> {
     }
   }
 
+  String _toApiCardDisplayPreference(String pref) {
+    final p = pref.toUpperCase().replaceAll(' ', '_');
+    if (p == 'VIDEO') return 'VIDEO';
+    if (p.contains('DOUBLE')) return 'DOUBLE_PICTURE';
+    if (p.contains('THREE')) return 'THREE_PICTURES';
+    return 'ONE_PICTURE';
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
@@ -233,7 +241,7 @@ class _LandlordCreateRentalPageState extends State<LandlordCreateRentalPage> {
           'petsAllowed': _petsAllowed,
           'parkingAvailable': _parkingAvailable,
           'requiresApproval': _requiresApproval,
-          'cardDisplayPreference': _cardDisplayPreference,
+          'cardDisplayPreference': _toApiCardDisplayPreference(_cardDisplayPreference),
           'availableFrom': _availableFrom,
           'imageUrls': imageUrl != null ? [imageUrl] : [],
           'thumbnailUrls': imageThumbnailUrl != null ? [imageThumbnailUrl] : [],
@@ -290,12 +298,19 @@ class _LandlordCreateRentalPageState extends State<LandlordCreateRentalPage> {
       appBar: AppBar(title: const Text('Add Rental')),
       body: _isLoading
           ? const Center(child: DwellyOrbitingLoader())
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  children: [
+          : Form(
+              key: _formKey,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  16.0,
+                  16.0,
+                  16.0,
+                  MediaQuery.paddingOf(context).bottom + 48,
+                ),
+                children: [
                     DropdownButtonFormField<String>(
                       value: _selectedBuildingId,
                       decoration: const InputDecoration(
@@ -612,7 +627,6 @@ class _LandlordCreateRentalPageState extends State<LandlordCreateRentalPage> {
                   ],
                 ),
               ),
-            ),
     );
   }
 }

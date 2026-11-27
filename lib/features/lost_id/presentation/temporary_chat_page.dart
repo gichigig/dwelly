@@ -160,27 +160,36 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: isDark
+          ? const Color(0xFF0F172A)
+          : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: isDark
+            ? const Color(0xFF1E293B)
+            : Colors.white,
         elevation: 0.5,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme: IconThemeData(
+          color: isDark ? Colors.white : Colors.black87,
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               widget.otherAlias,
-              style: const TextStyle(
-                color: Colors.black87,
+              style: TextStyle(
+                color: isDark ? Colors.white : Colors.black87,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const Text(
+            Text(
               '🔒 Temporary Anonymous Chat • Expires in 7 days',
               style: TextStyle(
-                color: Colors.blueGrey,
+                color: theme.colorScheme.primary,
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
               ),
@@ -193,19 +202,25 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: Colors.blue.shade50,
+            color: theme.colorScheme.primary.withValues(alpha: 0.1),
             child: Row(
               children: [
                 Icon(
                   Icons.shield_outlined,
-                  color: Colors.blue.shade700,
+                  color: theme.colorScheme.primary,
                   size: 20,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Your identity is protected. You appear as "${widget.myAlias}". This record will be permanently deleted after 7 days.',
-                    style: TextStyle(fontSize: 12, color: Colors.blue.shade900),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? theme.colorScheme.primary
+                          : const Color(0xFF0369A1),
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -288,7 +303,11 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: isMe ? Colors.blue.shade600 : Colors.white,
+                            color: isMe
+                                ? theme.colorScheme.primary
+                                : (isDark
+                                    ? const Color(0xFF1E293B)
+                                    : Colors.white),
                             borderRadius: BorderRadius.only(
                               topLeft: const Radius.circular(16),
                               topRight: const Radius.circular(16),
@@ -297,14 +316,18 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
+                                color: Colors.black.withValues(alpha: 0.04),
                                 blurRadius: 4,
                                 offset: const Offset(0, 2),
                               ),
                             ],
                             border: isMe
                                 ? null
-                                : Border.all(color: Colors.grey.shade200),
+                                : Border.all(
+                                    color: isDark
+                                        ? Colors.white12
+                                        : Colors.grey.shade200,
+                                  ),
                           ),
                           child: Column(
                             crossAxisAlignment: isMe
@@ -318,7 +341,7 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.blue.shade700,
+                                    color: theme.colorScheme.primary,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -326,7 +349,11 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
                               Text(
                                 msg['content']?.toString() ?? '',
                                 style: TextStyle(
-                                  color: isMe ? Colors.white : Colors.black87,
+                                  color: isMe
+                                      ? Colors.white
+                                      : (isDark
+                                          ? Colors.white
+                                          : Colors.black87),
                                   fontSize: 14,
                                 ),
                               ),
@@ -336,7 +363,7 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: isMe
-                                      ? Colors.white.withOpacity(0.8)
+                                      ? Colors.white.withValues(alpha: 0.8)
                                       : Colors.grey.shade500,
                                 ),
                               ),
@@ -348,57 +375,95 @@ class _TemporaryChatPageState extends State<TemporaryChatPage>
                   ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Colors.grey.shade200)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendMessage(),
-                    decoration: InputDecoration(
-                      hintText: 'Type an anonymous message...',
-                      hintStyle: TextStyle(
-                        color: Colors.grey.shade400,
-                        fontSize: 14,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      filled: true,
-                      fillColor: const Color(0xFFF1F5F9),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
+              color: isDark ? const Color(0xFF1E293B) : Colors.white,
+              border: Border(
+                top: BorderSide(
+                  color: isDark ? Colors.white12 : Colors.grey.shade200,
                 ),
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  backgroundColor: Colors.blue.shade600,
-                  radius: 22,
-                  child: _isSending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: DwellyOrbitingLoader(glowColor: Colors.white),
-                        )
-                      : IconButton(
-                          icon: const Icon(
-                            Icons.send,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                          onPressed: _sendMessage,
-                        ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 6,
+                  offset: const Offset(0, -2),
                 ),
               ],
+            ),
+            child: SafeArea(
+              top: false,
+              bottom: true,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _messageController,
+                        textCapitalization: TextCapitalization.sentences,
+                        minLines: 1,
+                        maxLines: 4,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _sendMessage(),
+                        decoration: InputDecoration(
+                          hintText: 'Type an anonymous message...',
+                          hintStyle: TextStyle(
+                            color: isDark
+                                ? Colors.grey.shade500
+                                : Colors.grey.shade400,
+                            fontSize: 14,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          filled: true,
+                          fillColor: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF1F5F9),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Material(
+                      color: theme.colorScheme.primary,
+                      shape: const CircleBorder(),
+                      elevation: 1,
+                      shadowColor:
+                          theme.colorScheme.primary.withValues(alpha: 0.4),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: _isSending ? null : _sendMessage,
+                        child: SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: Center(
+                            child: _isSending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: DwellyOrbitingLoader(
+                                      size: 18,
+                                      glowColor: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.send_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],

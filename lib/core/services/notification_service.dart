@@ -347,6 +347,24 @@ Future<void> _handleNotificationAction(NotificationResponse response) async {
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         print('Reply sent successfully to conversation $conversationId');
+        
+        // Immediately mark previous incoming messages in this conversation as read
+        try {
+          await plain_http
+              .put(
+                Uri.parse('$baseUrl/conversations/$conversationId/read'),
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': 'Bearer $token',
+                },
+              )
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {}
+
+        try {
+          await AppNotificationCenter.markConversationAsRead(conversationId);
+        } catch (_) {}
+
         final targetId = response.id ?? int.tryParse(conversationId) ?? 0;
         await plugin.show(
           targetId,
@@ -822,6 +840,19 @@ class NotificationService {
     }
   }
 
+  /// Ensure active FCM token is registered with backend
+  static Future<void> ensureDeviceRegistered() async {
+    if (!AuthService.isLoggedIn) return;
+    try {
+      final token = _fcmToken ?? await _messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        await registerDevice(token);
+      }
+    } catch (e) {
+      print('Failed to ensure device registered: $e');
+    }
+  }
+
   /// Register device token with backend
   static Future<bool> registerDevice(String fcmToken) async {
     if (!AuthService.isLoggedIn) {
@@ -997,7 +1028,7 @@ class NotificationService {
           final foundIdId = int.tryParse(referenceId);
           if (foundIdId != null) {
             print('Launch TemporaryChat for foundId: $foundIdId');
-            _launchTemporaryChatByFoundId(foundIdId);
+            launchTemporaryChatByFoundId(foundIdId);
           }
         }
         break;
@@ -1043,7 +1074,7 @@ class NotificationService {
     }
   }
 
-  static Future<void> _launchTemporaryChatByFoundId(int foundIdId) async {
+  static Future<void> launchTemporaryChatByFoundId(int foundIdId) async {
     try {
       final chatData = await IdScannerServiceChat.startTemporaryChat(foundIdId);
       final roomId = chatData['roomId']?.toString() ?? '';

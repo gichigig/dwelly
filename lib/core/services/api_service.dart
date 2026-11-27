@@ -14,7 +14,7 @@ class ApiService {
   static final Map<String, _CachedGetEntry> _getCache = {};
   static final Map<String, Future<http.Response>> _inFlightGets = {};
   static final Map<String, String> _etagByKey = {};
-  static const Duration defaultRequestTimeout = Duration(seconds: 5);
+  static const Duration defaultRequestTimeout = Duration(seconds: 25);
 
   static const String uploadThumbnailUrlKey = 'thumbnailUrl';
 

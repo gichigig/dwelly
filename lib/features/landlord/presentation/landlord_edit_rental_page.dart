@@ -140,7 +140,7 @@ class _LandlordEditRentalPageState extends State<LandlordEditRentalPage> {
     _parkingAvailable = widget.rental.parkingAvailable;
     _requiresApproval = widget.rental.requiresApproval;
     _cardDisplayPreference =
-        widget.rental.cardDisplayPreference ?? 'One Picture';
+        _mapToDisplayPref(widget.rental.cardDisplayPreference);
     _availableFrom = widget.rental.availableFrom;
 
     // Normalize propertyType to upper case to match dropdown values
@@ -209,6 +209,23 @@ class _LandlordEditRentalPageState extends State<LandlordEditRentalPage> {
     }
   }
 
+  static String _mapToDisplayPref(String? pref) {
+    if (pref == null) return 'One Picture';
+    final p = pref.toUpperCase().replaceAll(' ', '_');
+    if (p == 'VIDEO') return 'Video';
+    if (p.contains('DOUBLE')) return 'Double Pictures';
+    if (p.contains('THREE')) return 'Three Pictures';
+    return 'One Picture';
+  }
+
+  static String _toApiCardDisplayPreference(String pref) {
+    final p = pref.toUpperCase().replaceAll(' ', '_');
+    if (p == 'VIDEO') return 'VIDEO';
+    if (p.contains('DOUBLE')) return 'DOUBLE_PICTURE';
+    if (p.contains('THREE')) return 'THREE_PICTURES';
+    return 'ONE_PICTURE';
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedBuildingId == null) {
@@ -273,7 +290,7 @@ class _LandlordEditRentalPageState extends State<LandlordEditRentalPage> {
           'petsAllowed': _petsAllowed,
           'parkingAvailable': _parkingAvailable,
           'requiresApproval': _requiresApproval,
-          'cardDisplayPreference': _cardDisplayPreference,
+          'cardDisplayPreference': _toApiCardDisplayPreference(_cardDisplayPreference),
           'availableFrom': _availableFrom,
           if (imageUrl != null) 'imageUrls': [imageUrl],
           if (imageThumbnailUrl != null) 'thumbnailUrls': [imageThumbnailUrl],
@@ -324,12 +341,19 @@ class _LandlordEditRentalPageState extends State<LandlordEditRentalPage> {
       appBar: AppBar(title: const Text('Edit Rental')),
       body: _isLoading
           ? const Center(child: DwellyOrbitingLoader())
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  children: [
+          : Form(
+              key: _formKey,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  16.0,
+                  16.0,
+                  16.0,
+                  MediaQuery.paddingOf(context).bottom + 48,
+                ),
+                children: [
                     if (widget.buildings.isNotEmpty)
                       DropdownButtonFormField<String>(
                         value: _selectedBuildingId,
@@ -747,7 +771,6 @@ class _LandlordEditRentalPageState extends State<LandlordEditRentalPage> {
                   ],
                 ),
               ),
-            ),
     );
   }
 }
